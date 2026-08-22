@@ -1,6 +1,6 @@
 # 领普触屏开关S2自定义背景图片
 
-https://xytoki.github.io/linptech-s2dw3-custom-image/
+https://youyoudezhuzhu.github.io/linptech-s2dw3-custom-image/
 
 1. 使用本生成器，生成 `theme.bin` 文件
 2. 部署到任意设备可以访问的https服务器，要求文件名一定是`theme.bin`
