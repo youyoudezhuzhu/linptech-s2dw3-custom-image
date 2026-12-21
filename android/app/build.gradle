@@ -1,0 +1,30 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.linptech.theme'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.linptech.theme"
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// 无 AndroidX 依赖：全部使用框架 API（WebView / HttpURLConnection / org.json）
+dependencies {
+}

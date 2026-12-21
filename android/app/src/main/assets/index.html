@@ -1,0 +1,895 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>领普触屏开关S2自定义图片</title>
+  <link rel="stylesheet" href="lib/cropper.min.css" />
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --background: #f8fafc;
+      --foreground: #0f172a;
+      --card: #ffffff;
+      --card-foreground: #0f172a;
+      --muted: #64748b;
+      --muted-bg: #f1f5f9;
+      --border: #e2e8f0;
+      --input: #e2e8f0;
+      --ring: #94a3b8;
+      --primary: #0f172a;
+      --primary-foreground: #f8fafc;
+      --secondary: #f1f5f9;
+      --secondary-foreground: #0f172a;
+      --accent: #f8fafc;
+      --accent-foreground: #0f172a;
+      --success-bg: #f0fdf4;
+      --success-fg: #166534;
+      --danger-bg: #fef2f2;
+      --danger-fg: #b91c1c;
+      --radius: 0.5rem;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 24px;
+      color: var(--foreground);
+      background: var(--background);
+    }
+
+    .card {
+      max-width: 1080px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: calc(var(--radius) + 0.25rem);
+      padding: 22px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 20px rgba(15, 23, 42, 0.04);
+    }
+
+    .page-header {
+      max-width: 1080px;
+      margin: 0 auto 12px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(22px, 3.5vw, 30px);
+      letter-spacing: 0.2px;
+    }
+
+    .desc {
+      margin: 6px 0 0;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    input[type="text"],
+    button {
+      font: inherit;
+    }
+
+    input[type="text"] {
+      min-width: 250px;
+      padding: 10px 12px;
+      border: 1px solid var(--input);
+      border-radius: var(--radius);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    input[type="text"]:focus {
+      outline: none;
+      border-color: var(--ring);
+      box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.2);
+    }
+
+    button {
+      border: 1px solid transparent;
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+
+    button:hover:not(:disabled) {
+      filter: brightness(0.98);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+
+    .btn-secondary {
+      background: var(--secondary);
+      color: var(--secondary-foreground);
+      border-color: var(--border);
+    }
+
+    .btn-ghost {
+      border: 1px solid var(--input);
+      background: #fff;
+      color: var(--foreground);
+    }
+
+    button:disabled {
+      filter: grayscale(0.2);
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .preview-wrap {
+      margin-top: 8px;
+      display: flex;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .crop-area {
+      border: 1px solid var(--border);
+      border-radius: calc(var(--radius) + 0.125rem);
+      background: #ffffff;
+      padding: 12px;
+      flex: 1;
+    }
+
+    .crop-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .crop-tip {
+      display: none;
+    }
+
+    .zoom-tools {
+      display: inline-flex;
+      gap: 6px;
+    }
+
+    .zoom-tools button {
+      min-width: 34px;
+      padding: 4px 8px;
+      font-size: 12px;
+      line-height: 1.1;
+    }
+
+    .crop-box {
+      width: 100%;
+      height: 460px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background:
+        linear-gradient(45deg, #f1f5f9 25%, transparent 25%, transparent 75%, #f1f5f9 75%, #f1f5f9),
+        linear-gradient(45deg, #f1f5f9 25%, transparent 25%, transparent 75%, #f1f5f9 75%, #f1f5f9);
+      background-size: 16px 16px;
+      background-position: 0 0, 8px 8px;
+      position: relative;
+    }
+
+    .empty-state {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: #ffffffd9;
+      z-index: 2;
+    }
+
+    .empty-state.hidden {
+      display: none;
+    }
+
+    .empty-state-text {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .pick-btn {
+      min-width: 120px;
+    }
+
+    #cropImage {
+      display: none;
+      max-width: 100%;
+    }
+
+    #cropImage.has-image {
+      display: block;
+    }
+
+    .right-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 240px;
+    }
+
+    .download-btn {
+      width: 240px;
+    }
+
+    .preview-shell {
+      position: relative;
+      border-radius: 0;
+      padding: 0;
+      border: 1px solid var(--border);
+      background: #fff;
+      box-shadow: none;
+      width: fit-content;
+    }
+
+    .preview-empty {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      font-size: 13px;
+      background: #f8fafc;
+    }
+
+    .preview {
+      width: 240px;
+      height: 320px;
+      border: 0;
+      border-radius: 0;
+      image-rendering: pixelated;
+      background: #fff;
+    }
+
+    .meta {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      white-space: pre-wrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.65;
+    }
+
+    .ok {
+      color: #166534;
+    }
+
+    .warn {
+      color: #92400e;
+    }
+
+    .err {
+      color: #b91c1c;
+    }
+
+    @media (max-width: 860px) {
+      .preview-wrap {
+        flex-direction: column;
+      }
+      .right-panel {
+        width: 100%;
+      }
+      .download-btn {
+        width: 100%;
+      }
+
+      .right-panel {
+        flex-direction: row;
+        flex-wrap: wrap;
+      }
+    }
+
+    @media (max-width: 720px) {
+      body {
+        padding: 14px;
+      }
+
+      .card {
+        padding: 14px;
+        border-radius: var(--radius);
+      }
+
+      .crop-box {
+        height: 320px;
+      }
+
+      input[type="text"] {
+        min-width: 180px;
+        width: 100%;
+      }
+    }
+
+    .panel-sec { margin-top: 16px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+    .dev-item { display: flex; gap: 10px; align-items: center; border: 1px solid var(--border); border-radius: .5rem; padding: 10px 12px; margin: 8px 0; background: #fff; }
+    .dev-item .meta2 { color: var(--muted); font-size: 12px; word-break: break-all; }
+    .log { white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.6; background: #f8fafc; border: 1px solid var(--border); border-radius: .5rem; padding: 12px; }
+    .hidden { display: none !important; }
+    textarea { width: 100%; min-height: 64px; font: inherit; padding: 10px; border: 1px solid var(--input); border-radius: .5rem; }
+  </style>
+</head>
+
+<body>
+  <div class="page-header">
+    <h1>领普触屏开关S2自定义图片</h1>
+    <p class="desc">导出的 theme.bin 必须部署到设备可访问的 HTTPS 地址（文件名不可修改）。本页会自动把图片压缩到设备上限（约 98.5KB）内并选最清晰的一档。运行本地一键版（server.py）时，可直接登录米家、筛选领普触屏面板并一键推送。</p>
+  </div>
+
+  <div class="card">
+    <input id="fileInput" type="file" accept="image/*" />
+
+    <div class="preview-wrap">
+      <div class="crop-area">
+        <div class="crop-head">
+          <p class="crop-tip">拖动/缩放裁剪框（比例固定 3:4）</p>
+          <div class="zoom-tools">
+            <button id="resetCropBtn" class="btn-secondary" disabled>重置</button>
+            <button id="fitCropBtn" class="btn-ghost" disabled>适配</button>
+            <button id="zoomOutBtn" class="btn-ghost" disabled>-</button>
+            <button id="zoomInBtn" class="btn-ghost" disabled>+</button>
+          </div>
+        </div>
+        <div class="crop-box">
+          <div id="emptyState" class="empty-state">
+            <div class="empty-state-text">未选择图片</div>
+            <button id="pickImageBtn" class="btn-primary pick-btn">选择图片</button>
+          </div>
+          <img id="cropImage" alt="crop source" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" />
+        </div>
+      </div>
+      <div class="right-panel">
+        <div class="preview-shell">
+          <canvas id="canvas" class="preview" width="240" height="320"></canvas>
+          <div id="previewEmpty" class="preview-empty">暂无预览</div>
+        </div>
+        <button id="buildBtn" class="btn-primary download-btn hidden" disabled>导出 theme.bin</button>
+        <button id="changeImageBtn" class="btn-secondary download-btn hidden">更换图片</button>
+        <div id="meta" class="meta">等待上传图片...</div>
+      </div>
+    </div>
+  </div>
+
+  
+  <div class="card panel-sec" id="oneclickPanel">
+    <h2 style="margin:0 0 6px;font-size:20px;">米家登录 · 领普面板 · 一键推送</h2>
+    <p class="desc" id="ocModeHint">检测本地一键服务中…</p>
+    <div id="ocLocal" class="hidden">
+      <div class="row">
+        <span id="ocLoginState">未登录</span>
+        <button id="ocLoginBtn" class="btn-primary" type="button">登录米家（扫码授权）</button>
+        <button id="ocRefreshDevicesBtn" class="btn-secondary" type="button">刷新领普面板列表</button>
+      </div>
+      <div class="row">
+        <textarea id="ocCodeInput" placeholder="授权后浏览器会跳转到 homeassistant.local:8123/?code=… 页面打不开没关系，把地址栏整条网址粘贴到这里"></textarea>
+      </div>
+      <div class="row">
+        <button id="ocSubmitCodeBtn" class="btn-ghost" type="button">用粘贴的网址完成登录</button>
+        <span id="ocThemeUrl" class="meta2"></span>
+      </div>
+      <div id="ocDevices"></div>
+      <div class="row">
+        <button id="ocPushBtn" class="btn-primary" type="button" disabled>一键推送主题到选中面板</button>
+        <span class="meta2">推送前请先在上方裁剪并点「导出 theme.bin」（会自动压缩到设备上限内）。</span>
+      </div>
+      <div id="ocLog" class="log">等待操作…</div>
+    </div>
+  </div>
+
+  <script src="lib/cropper.min.js"></script>
+  <script src="lib/pako.min.js"></script>
+  <script>
+    const WIDTH = 240;
+    const HEIGHT = 320;
+    const RAW_SIZE = WIDTH * HEIGHT * 2;
+    const ASPECT = WIDTH / HEIGHT;
+
+    const fileInput = document.getElementById("fileInput");
+    const pickImageBtn = document.getElementById("pickImageBtn");
+    const changeImageBtn = document.getElementById("changeImageBtn");
+    const emptyState = document.getElementById("emptyState");
+    const resetCropBtn = document.getElementById("resetCropBtn");
+    const fitCropBtn = document.getElementById("fitCropBtn");
+    const zoomInBtn = document.getElementById("zoomInBtn");
+    const zoomOutBtn = document.getElementById("zoomOutBtn");
+    const buildBtn = document.getElementById("buildBtn");
+    const previewEmpty = document.getElementById("previewEmpty");
+    const canvas = document.getElementById("canvas");
+    const cropImage = document.getElementById("cropImage");
+    const meta = document.getElementById("meta");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+
+    let cropper = null;
+    let objectUrl = "";
+    function setMeta(lines, klass = "") {
+      meta.className = `meta ${klass}`.trim();
+      meta.textContent = lines.join("\n");
+    }
+
+    function setError(message) {
+      setMeta([`错误: ${message}`], "err");
+    }
+
+    function setStatus(_message, _type = "") { }
+
+    function setActionButtons(enabled) {
+      resetCropBtn.disabled = !enabled;
+      fitCropBtn.disabled = !enabled;
+      zoomInBtn.disabled = !enabled;
+      zoomOutBtn.disabled = !enabled;
+      buildBtn.disabled = !enabled;
+    }
+
+    function setEmptyState(show) {
+      emptyState.classList.toggle("hidden", !show);
+    }
+
+    function setImageState(hasImage) {
+      setEmptyState(!hasImage);
+      previewEmpty.classList.toggle("hidden", hasImage);
+      buildBtn.classList.toggle("hidden", !hasImage);
+      changeImageBtn.classList.toggle("hidden", !hasImage);
+    }
+
+    function openFilePicker() {
+      fileInput.click();
+    }
+
+    function drawToCanvas(image) {
+      ctx.clearRect(0, 0, WIDTH, HEIGHT);
+      ctx.drawImage(image, 0, 0, WIDTH, HEIGHT);
+    }
+
+    function toRgb565Le(imageData) {
+      const rgba = imageData.data;
+      const out = new Uint8Array(RAW_SIZE);
+
+      let j = 0;
+      for (let i = 0; i < rgba.length; i += 4) {
+        const r5 = rgba[i] >> 3;
+        const g6 = rgba[i + 1] >> 2;
+        const b5 = rgba[i + 2] >> 3;
+        const rgb565 = (r5 << 11) | (g6 << 5) | b5;
+        out[j] = rgb565 & 0xff;
+        out[j + 1] = (rgb565 >> 8) & 0xff;
+        j += 2;
+      }
+      return out;
+    }
+
+    function align4(len) {
+      return (4 - (len % 4)) % 4;
+    }
+
+    function sumBytes32(bytes, start = 0) {
+      let sum = 0;
+      for (let i = start; i < bytes.length; i += 1) {
+        sum = (sum + bytes[i]) >>> 0;
+      }
+      return sum >>> 0;
+    }
+
+    function buildPackedFile(rawRgb565) {
+      const zlibBytes = window.pako.deflate(rawRgb565, { level: 6 });
+      const padLen = align4(zlibBytes.length);
+      const payloadLen = zlibBytes.length + padLen;
+
+      const out = new Uint8Array(16 + payloadLen);
+      out.set(zlibBytes, 16);
+      // padding 默认已是 0
+
+      const view = new DataView(out.buffer);
+      view.setUint32(4, RAW_SIZE, true);
+      view.setUint32(8, payloadLen, true);
+      view.setUint32(12, 0, true);
+
+      const checksum = sumBytes32(out, 4);
+      view.setUint32(0, checksum, true);
+
+      const verifyRaw = window.pako.inflate(out.subarray(16, 16 + zlibBytes.length));
+      if (verifyRaw.length !== RAW_SIZE) {
+        throw new Error(`回读解压长度异常: ${verifyRaw.length}`);
+      }
+
+      return {
+        fileBytes: out,
+        checksum,
+        zlibLen: zlibBytes.length,
+        padLen,
+        payloadLen,
+      };
+    }
+
+    function renderPreviewFromCropper() {
+      if (!cropper) return;
+
+      const cropped = cropper.getCroppedCanvas({
+        width: WIDTH,
+        height: HEIGHT,
+        imageSmoothingEnabled: true,
+        imageSmoothingQuality: "high",
+        fillColor: "#000000",
+      });
+
+      if (!cropped) return;
+      drawToCanvas(cropped);
+    }
+
+    function destroyCropper() {
+      if (cropper) {
+        cropper.destroy();
+        cropper = null;
+      }
+      cropImage.classList.remove("has-image");
+      setImageState(false);
+      setActionButtons(false);
+    }
+
+    function revokeObjectUrl() {
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+        objectUrl = "";
+      }
+    }
+
+    function initCropper() {
+      if (cropper) {
+        cropper.destroy();
+        cropper = null;
+      }
+
+      cropper = new window.Cropper(cropImage, {
+        aspectRatio: ASPECT,
+        viewMode: 1,
+        dragMode: "move",
+        autoCropArea: 0.95,
+        background: true,
+        guides: true,
+        movable: true,
+        zoomable: true,
+        cropBoxMovable: true,
+        cropBoxResizable: true,
+        responsive: true,
+        ready() {
+          setImageState(true);
+          renderPreviewFromCropper();
+          setActionButtons(true);
+          setStatus("已就绪：调整裁剪区域后可直接导出", "ok");
+        },
+        crop() {
+          renderPreviewFromCropper();
+        },
+      });
+    }
+
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files && fileInput.files[0];
+      destroyCropper();
+      revokeObjectUrl();
+      setActionButtons(false);
+
+      if (!file) {
+        setStatus("就绪：请先上传图片");
+        setMeta(["等待上传图片..."]);
+        cropImage.removeAttribute("src");
+        cropImage.classList.remove("has-image");
+        setImageState(false);
+        return;
+      }
+      setStatus("处理中：正在读取图片...", "busy");
+
+      if (!window.pako || typeof window.pako.deflate !== "function") {
+        setError("pako 加载失败，请检查网络后刷新页面");
+        return;
+      }
+
+      if (!window.Cropper) {
+        setError("Cropper.js 加载失败，请检查网络后刷新页面");
+        return;
+      }
+
+      try {
+        const bitmap = await createImageBitmap(file);
+        const sourceSize = `${bitmap.width}x${bitmap.height}`;
+
+        objectUrl = URL.createObjectURL(file);
+        cropImage.onload = () => {
+          cropImage.classList.add("has-image");
+          setImageState(true);
+          initCropper();
+        };
+        cropImage.src = objectUrl;
+
+        bitmap.close();
+
+        setMeta(
+          [
+            `源尺寸: ${sourceSize}`,
+            `目标尺寸: ${WIDTH}x${HEIGHT}`,
+          ],
+          "ok"
+        );
+      } catch (err) {
+        setError(err && err.message ? err.message : String(err));
+      }
+    });
+
+    pickImageBtn.addEventListener("click", openFilePicker);
+    changeImageBtn.addEventListener("click", openFilePicker);
+
+    resetCropBtn.addEventListener("click", () => {
+      if (!cropper) return;
+      cropper.reset();
+      renderPreviewFromCropper();
+      setStatus("裁剪框已重置", "ok");
+    });
+
+    fitCropBtn.addEventListener("click", () => {
+      if (!cropper) return;
+      cropper.reset();
+      cropper.zoomTo(1);
+      renderPreviewFromCropper();
+      setStatus("已居中适配", "ok");
+    });
+
+    zoomInBtn.addEventListener("click", () => {
+      if (!cropper) return;
+      cropper.zoom(0.1);
+      renderPreviewFromCropper();
+    });
+
+    zoomOutBtn.addEventListener("click", () => {
+      if (!cropper) return;
+      cropper.zoom(-0.1);
+      renderPreviewFromCropper();
+    });
+
+    const TARGET_SIZE = 98500; // 实测上限约 98.7KB 可用、108KB 被拒，取 98.5KB 安全边际
+    window._themeBlob = null;
+    window._themeInfo = null;
+
+    function posterizeData(ctx2, w, h, bits) {
+      if (bits >= 8) return;
+      const mask = (0xff << (8 - bits)) & 0xff;
+      const id = ctx2.getImageData(0, 0, w, h);
+      const d = id.data;
+      for (let i = 0; i < d.length; i += 4) { d[i] &= mask; d[i + 1] &= mask; d[i + 2] &= mask; }
+      ctx2.putImageData(id, 0, 0);
+    }
+
+    function renderAttempt(srcCanvas, spec) {
+      const c = document.createElement("canvas");
+      c.width = WIDTH; c.height = HEIGHT;
+      const g = c.getContext("2d", { willReadFrequently: true });
+      g.fillStyle = "#000000"; g.fillRect(0, 0, WIDTH, HEIGHT);
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+      if (spec.blur) { try { g.filter = `blur(${spec.blur}px)`; } catch (e) {} }
+      if (spec.down) {
+        const sw = spec.down, sh = Math.round(sw * HEIGHT / WIDTH);
+        const tmp = document.createElement("canvas"); tmp.width = sw; tmp.height = sh;
+        tmp.getContext("2d").drawImage(srcCanvas, 0, 0, sw, sh);
+        g.drawImage(tmp, 0, 0, WIDTH, HEIGHT);
+      } else {
+        g.drawImage(srcCanvas, 0, 0, WIDTH, HEIGHT);
+      }
+      try { g.filter = "none"; } catch (e) {}
+      posterizeData(g, WIDTH, HEIGHT, spec.poster);
+      return c;
+    }
+
+    const ATTEMPTS = [
+      { label: "原图", down: 0, blur: 0, poster: 8 },
+      { label: "宽200", down: 200, blur: 0, poster: 8 },
+      { label: "宽160", down: 160, blur: 0, poster: 8 },
+      { label: "宽160+色阶6", down: 160, blur: 0, poster: 6 },
+      { label: "宽160+色阶5", down: 160, blur: 0, poster: 5 },
+      { label: "宽120+色阶5+模糊1", down: 120, blur: 1, poster: 5 },
+      { label: "宽80+色阶4", down: 80, blur: 0, poster: 4 },
+    ];
+
+    function buildFromCanvas(canvasEl) {
+      const g2 = canvasEl.getContext("2d", { willReadFrequently: true });
+      const imageData = g2.getImageData(0, 0, WIDTH, HEIGHT);
+      return buildPackedFile(toRgb565Le(imageData));
+    }
+
+    buildBtn.addEventListener("click", async () => {
+      try {
+        if (!cropper) throw new Error("请先上传图片");
+        buildBtn.disabled = true;
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        renderPreviewFromCropper();
+        const srcCanvas = document.createElement("canvas");
+        srcCanvas.width = WIDTH; srcCanvas.height = HEIGHT;
+        srcCanvas.getContext("2d").drawImage(canvas, 0, 0);
+        const lines = [`目标上限: ${TARGET_SIZE} 字节（设备实测约 100KB 上限）`];
+        let chosen = null, chosenPacked = null, chosenCanvas = null;
+        for (const spec of ATTEMPTS) {
+          const c = renderAttempt(srcCanvas, spec);
+          const packed = buildFromCanvas(c);
+          const ok = packed.fileBytes.length <= TARGET_SIZE;
+          lines.push(`${ok ? "✓" : "✗"} ${spec.label}: ${packed.fileBytes.length} 字节`);
+          if (ok && !chosen) { chosen = spec; chosenPacked = packed; chosenCanvas = c; }
+        }
+        if (!chosen) {
+          const spec = ATTEMPTS[ATTEMPTS.length - 1];
+          chosenCanvas = renderAttempt(srcCanvas, spec);
+          chosenPacked = buildFromCanvas(chosenCanvas);
+          chosen = spec;
+          lines.push(`⚠ 全部超限，已用最小档 ${spec.label}: ${chosenPacked.fileBytes.length} 字节`);
+        }
+        drawToCanvas(chosenCanvas);
+        const blob = new Blob([chosenPacked.fileBytes], { type: "application/octet-stream" });
+        window._themeBlob = blob;
+        window._themeInfo = { label: chosen.label, size: chosenPacked.fileBytes.length, checksum: chosenPacked.checksum };
+        lines.push(`选用: ${chosen.label}`, `checksum(u32[0]): 0x${chosenPacked.checksum.toString(16).padStart(8, "0")}`, `总大小: ${chosenPacked.fileBytes.length}`);
+        setMeta(lines, "ok");
+        const name = "theme.bin";
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = name; a.click();
+        URL.revokeObjectURL(url);
+        const ocPush = document.getElementById("ocPushBtn");
+        if (ocPush && window._ocLoggedIn) ocPush.disabled = false;
+      } catch (err) {
+        setError(err && err.message ? err.message : String(err));
+      } finally {
+        buildBtn.disabled = !cropper;
+      }
+    });
+
+    // ---- 本地一键版（server.py）：登录 / 设备筛选 / 推送 ----
+    window._ocLoggedIn = false;
+    function ocLog(msg) {
+      const el = document.getElementById("ocLog");
+      if (el) el.textContent = (el.textContent === "等待操作…" ? "" : el.textContent + "\n") + msg;
+    }
+    async function ocInit() {
+      const hint = document.getElementById("ocModeHint");
+      const local = document.getElementById("ocLocal");
+      let st = null;
+      try {
+        const r = await fetch("/api/status");
+        if (r.ok) st = await r.json();
+      } catch (e) {}
+      if (!st || (st.mode !== "local" && st.mode !== "android")) {
+        if (hint) hint.innerHTML = "当前是 <b>GitHub Pages 纯生成器模式</b>：浏览器无法直连小米云（CORS），也不能拦截登录跳转，所以登录与一键推送请运行仓库里的本地一键版 <code>server.py</code>（见 README）。本页的裁剪、自动压缩、导出 theme.bin 均可直接使用。";
+        return;
+      }
+      if (hint) hint.textContent = "本地一键版已连接：登录后只会列出你米家账户里的领普触屏面板（S2 系列）。";
+      if (local) local.classList.remove("hidden");
+      window._ocLoggedIn = !!st.logged_in;
+      const tu = document.getElementById("ocThemeUrl");
+      if (tu) tu.textContent = st.theme_url ? ("主题直链: " + st.theme_url) : "";
+      const ls = document.getElementById("ocLoginState");
+      if (ls) ls.textContent = st.logged_in ? "✓ 已登录米家" : "未登录";
+      if (st.logged_in) await ocLoadDevices();
+    }
+    async function ocLoadDevices() {
+      const box = document.getElementById("ocDevices");
+      if (!box) return;
+      box.innerHTML = "<p class='desc'>加载中…</p>";
+      ocLog("拉取设备列表并筛选领普触屏面板…");
+      const r = await fetch("/api/devices");
+      const j = await r.json();
+      if (!r.ok) { box.innerHTML = "<p class='desc'>获取失败: " + (j.error || r.status) + "</p>"; ocLog("设备列表失败: " + JSON.stringify(j)); return; }
+      window._ocDevices = j.devices || [];
+      ocLog(`共 ${j.total_all} 台设备，筛选出领普触屏面板 ${window._ocDevices.length} 台`);
+      if (!window._ocDevices.length) { box.innerHTML = "<p class='desc'>未找到领普触屏开关（linp.switch.s2dw3）</p>"; return; }
+      box.innerHTML = "";
+      window._ocDevices.forEach((d, idx) => {
+        const row = document.createElement("label");
+        row.className = "dev-item";
+        const cb = document.createElement("input");
+        cb.type = "checkbox"; cb.value = d.did; cb.checked = (idx === 0); cb.className = "oc-dev-check";
+        const main = document.createElement("span");
+        main.innerHTML = `<b></b><br><span class="meta2"></span>`;
+        main.querySelector("b").textContent = d.name || d.did;
+        main.querySelector(".meta2").textContent = `${d.model} · did=${d.did} · ${d.localip || "无局域网IP"} · ${d.online ? "在线" : "离线"} · RSSI ${d.rssi ?? "-"} · 固件 ${d.fw_version || "-"}${d.current_theme ? " · 当前主题: " + d.current_theme : ""}`;
+        row.appendChild(cb); row.appendChild(main);
+        box.appendChild(row);
+      });
+    }
+    document.getElementById("ocLoginBtn")?.addEventListener("click", async () => {
+      const r = await fetch("/api/auth_url"); const j = await r.json();
+      if (window.AndroidBridge) { window.location.href = j.url; } else { window.open(j.url, "_blank"); }
+      ocLog("已打开小米授权页：用米家 App 扫码登录授权，然后把跳转网址粘贴回来。");
+    });
+    document.getElementById("ocSubmitCodeBtn")?.addEventListener("click", async () => {
+      const v = document.getElementById("ocCodeInput").value.trim();
+      if (!v) { ocLog("请先粘贴授权跳转网址"); return; }
+      const r = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code_url: v }) });
+      const j = await r.json();
+      if (r.ok && j.ok) {
+        window._ocLoggedIn = true;
+        document.getElementById("ocLoginState").textContent = "✓ 已登录米家";
+        ocLog("登录成功（token 只保存在本地）。");
+        await ocLoadDevices();
+      } else { ocLog("登录失败: " + JSON.stringify(j)); }
+    });
+    document.getElementById("ocRefreshDevicesBtn")?.addEventListener("click", ocLoadDevices);
+    document.getElementById("ocPushBtn")?.addEventListener("click", async () => {
+      if (!window._themeBlob) { ocLog("请先裁剪图片并点「导出 theme.bin」生成"); return; }
+      const dids = [...document.querySelectorAll(".oc-dev-check:checked")].map((e) => e.value);
+      if (!dids.length) { ocLog("请至少选中一台领普面板"); return; }
+      ocLog("上传主题文件到本地服务…");
+      const up = await fetch("/api/theme", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: window._themeBlob });
+      const upj = await up.json();
+      if (!up.ok) { ocLog("主题上传失败: " + JSON.stringify(upj)); return; }
+      ocLog(`主题已上传 ${upj.size} 字节，开始下发到 ${dids.length} 台…`);
+      const r = await fetch("/api/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dids }) });
+      const j = await r.json();
+      if (!r.ok) { ocLog("推送失败: " + JSON.stringify(j)); return; }
+      (j.results || []).forEach((e) => ocLog(`${e.did}: ${e.ok ? "✓ 成功" : "✗ 失败 " + (e.detail || "")} -> ${e.final_value || e.url}`));
+    });
+
+    // 安卓版：用原生桥接顶替 fetch('/api/...')，其余逻辑与网页/本地版完全共用
+    window.__ocCallbacks = {};
+    let __ocSeq = 0;
+    window.__ocBridge = function (id, jsonText) {
+      const cb = window.__ocCallbacks[id];
+      if (!cb) return;
+      delete window.__ocCallbacks[id];
+      let j; try { j = JSON.parse(jsonText); } catch (e) { j = { error: jsonText }; }
+      cb(j);
+    };
+    if (window.AndroidBridge) {
+      const __origFetch = window.fetch.bind(window);
+      window.fetch = async function (input, opts) {
+        const url = typeof input === "string" ? input : input.url;
+        if (!url.includes("/api/")) return __origFetch(input, opts);
+        const path = new URL(url, location.href).pathname;
+        const action = path.replace("/api/", "");
+        let payload = {};
+        const body = opts && opts.body;
+        if (typeof body === "string") { try { payload = JSON.parse(body); } catch (e) {} }
+        else if (body instanceof Blob) {
+          const b64 = await new Promise((res) => {
+            const r = new FileReader();
+            r.onload = () => res(String(r.result).split(",")[1]);
+            r.readAsDataURL(body);
+          });
+          payload = { base64: b64 };
+        }
+        const id = "cb" + (++__ocSeq);
+        return new Promise((resolve) => {
+          window.__ocCallbacks[id] = (j) => resolve({ ok: !j.error, status: j.error ? 500 : 200, json: async () => j });
+          window.AndroidBridge.api(action, JSON.stringify(payload), id);
+        });
+      };
+    }
+    ocInit();
+
+    window.addEventListener("beforeunload", () => {
+      destroyCropper();
+      revokeObjectUrl();
+    });
+
+    setImageState(false);
+  </script>
+</body>
+
+</html>

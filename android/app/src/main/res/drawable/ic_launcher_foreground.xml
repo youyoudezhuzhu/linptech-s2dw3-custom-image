@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 简易开关面板: 圆角方框 + 屏幕 + 圆点 -->
+    <path
+        android:fillColor="#f8fafc"
+        android:pathData="M30,22 L78,22 Q86,22 86,30 L86,78 Q86,86 78,86 L30,86 Q22,86 22,78 L22,30 Q22,22 30,22 Z" />
+    <path
+        android:fillColor="#38bdf8"
+        android:pathData="M30,30 L78,30 L78,62 L30,62 Z" />
+    <path
+        android:fillColor="#0f172a"
+        android:pathData="M54,68 m-5,0 a5,5 0 1,1 10,0 a5,5 0 1,1 -10,0" />
+</vector>

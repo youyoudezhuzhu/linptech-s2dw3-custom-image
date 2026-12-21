@@ -48,6 +48,27 @@ UI 只绑定 127.0.0.1；8443 端口只提供这一个 theme.bin 文件。
 `pyinstaller --onefile --console --name LinptechTheme --add-data "index.html;." --collect-all cryptography server.py`
 （仓库内已附 `LinptechTheme.spec`，直接 `pyinstaller LinptechTheme.spec` 亦可）。
 
+### A3. 安卓 APP 版
+
+在 GitHub Release 下载 `LinptechTheme.apk` 直接安装（约 67KB，Android 8.0+），
+手机上即可完成全部流程，无需电脑：
+
+1. 打开 App 点「登录米家（扫码授权）」，在 App 内置页面完成小米账号登录/授权；
+   授权跳转会被 App 自动拦截取码完成登录（同一部手机不能自己扫自己屏幕上的码，
+   用账号密码或短信验证码登录即可；页面也保留了「粘贴网址」兜底）。
+2. 登录后只列出该米家账号里的领普触屏面板（S2 系列），勾选要换的面板。
+3. 选照片裁剪，点「导出 theme.bin」自动压缩到设备上限（≤98.5KB），再点
+   「一键推送主题到选中面板」。主题文件由手机本机局域网 HTTPS 服务
+   （`https://<手机IP>:8443/theme.bin`，一次性自签证书）供面板拉取，
+   推送后请保持 App 打开、手机与面板在同一局域网。
+4. 登录 token 只保存在手机本机（`allowBackup=false`），请勿外传。
+
+从源码编译：需 JDK 17 与 Android SDK（见 `android/app/build.gradle`），
+在 `android/` 目录运行 `gradlew :app:assembleRelease` 生成未签名 APK，
+再用 `apksigner` 签名即可（原生 Java + 系统 WebView，无第三方依赖；
+`assets/server.p12` 为一次性自签证书，密码在 `MainActivity.java` 中，
+因设备不校验该证书名称/链，任何自签证书均可）。
+
 ### B. GitHub Pages 纯生成器（手动三步）
 
 1. 使用本生成器，生成 `theme.bin` 文件（已自动压缩到设备上限内）
