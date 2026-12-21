@@ -336,7 +336,7 @@
 <body>
   <div class="page-header">
     <h1>领普触屏开关S2自定义图片</h1>
-    <p class="desc">导出的 theme.bin 必须部署到设备可访问的 HTTPS 地址（文件名不可修改）。本页会自动把图片压缩到设备上限（约 98.5KB）内并选最清晰的一档。运行本地一键版（server.py）时，可直接登录米家、筛选领普触屏面板并一键推送。</p>
+    <p class="desc">选好图片后，本页会自动把它裁剪适配到面板分辨率（240×320）并压缩到设备上限（约 98.5KB）内、选最清晰的一档；本地一键版 / 安卓版登录后勾选面板即可直接推送，全程无需接触 theme.bin 文件。只有手动部署时才需要下载该文件，并把它放到设备可访问的 HTTPS 地址（文件名不可修改）。</p>
   </div>
 
   <div class="card">
@@ -366,7 +366,7 @@
           <canvas id="canvas" class="preview" width="240" height="320"></canvas>
           <div id="previewEmpty" class="preview-empty">暂无预览</div>
         </div>
-        <button id="buildBtn" class="btn-primary download-btn hidden" disabled>导出 theme.bin</button>
+        <button id="buildBtn" class="btn-primary download-btn hidden" disabled>下载 theme.bin（可选·手动部署用）</button>
         <button id="changeImageBtn" class="btn-secondary download-btn hidden">更换图片</button>
         <div id="meta" class="meta">等待上传图片...</div>
       </div>
@@ -393,7 +393,7 @@
       <div id="ocDevices"></div>
       <div class="row">
         <button id="ocPushBtn" class="btn-primary" type="button" disabled>一键推送主题到选中面板</button>
-        <span class="meta2">推送前请先在上方裁剪并点「导出 theme.bin」（会自动压缩到设备上限内）。</span>
+        <span class="meta2">选好图片后会自动适配并压缩（无需手动导出），勾选面板即可直接推送。</span>
       </div>
       <div id="ocLog" class="log">等待操作…</div>
     </div>
@@ -577,10 +577,14 @@
           setImageState(true);
           renderPreviewFromCropper();
           setActionButtons(true);
-          setStatus("已就绪：调整裁剪区域后可直接导出", "ok");
+          setStatus("已选好图片：正在自动适配并压缩…", "busy");
+          scheduleAutoBuild();
         },
         crop() {
           renderPreviewFromCropper();
+        },
+        cropend() {
+          scheduleAutoBuild();
         },
       });
     }
@@ -644,7 +648,7 @@
       if (!cropper) return;
       cropper.reset();
       renderPreviewFromCropper();
-      setStatus("裁剪框已重置", "ok");
+      scheduleAutoBuild();
     });
 
     fitCropBtn.addEventListener("click", () => {
@@ -652,19 +656,21 @@
       cropper.reset();
       cropper.zoomTo(1);
       renderPreviewFromCropper();
-      setStatus("已居中适配", "ok");
+      scheduleAutoBuild();
     });
 
     zoomInBtn.addEventListener("click", () => {
       if (!cropper) return;
       cropper.zoom(0.1);
       renderPreviewFromCropper();
+      scheduleAutoBuild();
     });
 
     zoomOutBtn.addEventListener("click", () => {
       if (!cropper) return;
       cropper.zoom(-0.1);
       renderPreviewFromCropper();
+      scheduleAutoBuild();
     });
 
     const TARGET_SIZE = 98500; // 实测上限约 98.7KB 可用、108KB 被拒，取 98.5KB 安全边际
@@ -716,16 +722,36 @@
       return buildPackedFile(toRgb565Le(imageData));
     }
 
-    buildBtn.addEventListener("click", async () => {
+    // 自动适配+压缩：选图/裁剪结束后自动构建 theme.bin 并（本地版）上传，
+    // 用户全程不需要接触 bin 文件；download=true 时才额外触发下载（手动部署）。
+    let __autoTimer = null;
+    let __autoSeq = 0;
+    function scheduleAutoBuild() {
+      if (__autoTimer) clearTimeout(__autoTimer);
+      __autoTimer = setTimeout(() => { __autoTimer = null; autoBuildTheme(false); }, 700);
+    }
+    async function uploadThemeBlob() {
+      if (!window._themeBlob) return false;
       try {
-        if (!cropper) throw new Error("请先上传图片");
-        buildBtn.disabled = true;
+        const up = await fetch("/api/theme", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: window._themeBlob });
+        const upj = await up.json().catch(() => ({}));
+        if (!up.ok) { ocLog("主题上传失败: " + JSON.stringify(upj)); return false; }
+        ocLog(`主题已就绪（${upj.size || window._themeBlob.size} 字节，已自动适配压缩到设备上限内）`);
+        const ocPush = document.getElementById("ocPushBtn");
+        if (ocPush && window._ocLoggedIn) ocPush.disabled = false;
+        return true;
+      } catch (e) { ocLog("主题上传失败: " + e); return false; }
+    }
+    async function autoBuildTheme(download) {
+      if (!cropper) return false;
+      const seq = ++__autoSeq;
+      try {
         await new Promise((resolve) => requestAnimationFrame(resolve));
         renderPreviewFromCropper();
         const srcCanvas = document.createElement("canvas");
         srcCanvas.width = WIDTH; srcCanvas.height = HEIGHT;
         srcCanvas.getContext("2d").drawImage(canvas, 0, 0);
-        const lines = [`目标上限: ${TARGET_SIZE} 字节（设备实测约 100KB 上限）`];
+        const lines = [`自动适配压缩完成，目标上限: ${TARGET_SIZE} 字节（设备实测约 100KB 上限）`];
         let chosen = null, chosenPacked = null, chosenCanvas = null;
         for (const spec of ATTEMPTS) {
           const c = renderAttempt(srcCanvas, spec);
@@ -741,24 +767,36 @@
           chosen = spec;
           lines.push(`⚠ 全部超限，已用最小档 ${spec.label}: ${chosenPacked.fileBytes.length} 字节`);
         }
+        if (seq !== __autoSeq) return false; // 已有更新的构建在排队，丢弃本次结果
         drawToCanvas(chosenCanvas);
         const blob = new Blob([chosenPacked.fileBytes], { type: "application/octet-stream" });
         window._themeBlob = blob;
         window._themeInfo = { label: chosen.label, size: chosenPacked.fileBytes.length, checksum: chosenPacked.checksum };
         lines.push(`选用: ${chosen.label}`, `checksum(u32[0]): 0x${chosenPacked.checksum.toString(16).padStart(8, "0")}`, `总大小: ${chosenPacked.fileBytes.length}`);
         setMeta(lines, "ok");
-        const name = "theme.bin";
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url; a.download = name; a.click();
-        URL.revokeObjectURL(url);
-        const ocPush = document.getElementById("ocPushBtn");
-        if (ocPush && window._ocLoggedIn) ocPush.disabled = false;
+        const kb = (chosenPacked.fileBytes.length / 1024).toFixed(1);
+        const localMode = window._ocMode === "local" || window._ocMode === "android";
+        setStatus(localMode
+          ? `已自动适配（${chosen.label}）并压缩至约 ${kb}KB：选好面板即可直接推送`
+          : `已自动适配（${chosen.label}）并压缩至约 ${kb}KB`, "ok");
+        if (localMode) await uploadThemeBlob();
+        if (download) {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url; a.download = "theme.bin"; a.click();
+          URL.revokeObjectURL(url);
+        }
+        return true;
       } catch (err) {
-        setError(err && err.message ? err.message : String(err));
-      } finally {
-        buildBtn.disabled = !cropper;
+        if (download) setError(err && err.message ? err.message : String(err));
+        return false;
       }
+    }
+
+    buildBtn.addEventListener("click", async () => {
+      buildBtn.disabled = true;
+      try { await autoBuildTheme(true); }
+      finally { buildBtn.disabled = !cropper; }
     });
 
     // ---- 本地一键版（server.py）：登录 / 设备筛选 / 推送 ----
@@ -776,9 +814,11 @@
         if (r.ok) st = await r.json();
       } catch (e) {}
       if (!st || (st.mode !== "local" && st.mode !== "android")) {
-        if (hint) hint.innerHTML = "当前是 <b>GitHub Pages 纯生成器模式</b>：浏览器无法直连小米云（CORS），也不能拦截登录跳转，所以登录与一键推送请运行仓库里的本地一键版 <code>server.py</code>（见 README）。本页的裁剪、自动压缩、导出 theme.bin 均可直接使用。";
+        window._ocMode = "static";
+        if (hint) hint.innerHTML = "当前是 <b>GitHub Pages 纯生成器模式</b>：浏览器无法直连小米云（CORS），也不能拦截登录跳转，所以登录与一键推送请运行仓库里的本地一键版 <code>server.py</code>（见 README）。本页的裁剪与自动适配压缩均可直接使用，需要时可点「下载 theme.bin」手动部署。";
         return;
       }
+      window._ocMode = st.mode;
       if (hint) hint.textContent = "本地一键版已连接：登录后只会列出你米家账户里的领普触屏面板（S2 系列）。";
       if (local) local.classList.remove("hidden");
       window._ocLoggedIn = !!st.logged_in;
@@ -787,6 +827,8 @@
       const ls = document.getElementById("ocLoginState");
       if (ls) ls.textContent = st.logged_in ? "✓ 已登录米家" : "未登录";
       if (st.logged_in) await ocLoadDevices();
+      // 若用户先选了图（自动构建时还没连上本地服务），连上后补上传一次
+      if (window._themeBlob) await uploadThemeBlob();
     }
     async function ocLoadDevices() {
       const box = document.getElementById("ocDevices");
@@ -812,6 +854,8 @@
         row.appendChild(cb); row.appendChild(main);
         box.appendChild(row);
       });
+      // 图片若已自动构建好，登录后直接让推送按钮可用
+      if (window._themeBlob) { const p = document.getElementById("ocPushBtn"); if (p) p.disabled = false; }
     }
     document.getElementById("ocLoginBtn")?.addEventListener("click", async () => {
       const r = await fetch("/api/auth_url"); const j = await r.json();
@@ -832,14 +876,16 @@
     });
     document.getElementById("ocRefreshDevicesBtn")?.addEventListener("click", ocLoadDevices);
     document.getElementById("ocPushBtn")?.addEventListener("click", async () => {
-      if (!window._themeBlob) { ocLog("请先裁剪图片并点「导出 theme.bin」生成"); return; }
+      if (!window._themeBlob) {
+        // 还没构建过（比如图片刚选好自动构建未完成）：立刻构建一次
+        const built = await autoBuildTheme(false);
+        if (!built || !window._themeBlob) { ocLog("请先选择图片；裁剪调整会自动适配压缩后再推送"); return; }
+      }
       const dids = [...document.querySelectorAll(".oc-dev-check:checked")].map((e) => e.value);
       if (!dids.length) { ocLog("请至少选中一台领普面板"); return; }
-      ocLog("上传主题文件到本地服务…");
-      const up = await fetch("/api/theme", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: window._themeBlob });
-      const upj = await up.json();
-      if (!up.ok) { ocLog("主题上传失败: " + JSON.stringify(upj)); return; }
-      ocLog(`主题已上传 ${upj.size} 字节，开始下发到 ${dids.length} 台…`);
+      ocLog("上传主题到本地服务…");
+      if (!(await uploadThemeBlob())) return;
+      ocLog(`开始下发到 ${dids.length} 台…`);
       const r = await fetch("/api/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dids }) });
       const j = await r.json();
       if (!r.ok) { ocLog("推送失败: " + JSON.stringify(j)); return; }
