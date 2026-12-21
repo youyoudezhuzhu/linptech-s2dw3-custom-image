@@ -73,7 +73,6 @@ public class MainActivity extends Activity {
     private final ExecutorService bg = Executors.newCachedThreadPool();
     private XiaomiCloud cloud;
     private ThemeServer themeServer;
-    private int statusBarPx;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -96,10 +95,8 @@ public class MainActivity extends Activity {
             WebView.setWebContentsDebuggingEnabled(true);
         }
         webView.addJavascriptInterface(new Bridge(), "AndroidBridge");
-        // 状态栏避让：本机型 WebView 不吃 setPadding，改为把高度随 status 接口下发给页面由 CSS 内边距实现
-        int sbRes = getResources().getIdentifier("status_bar_height", "dimen", "android");
-        statusBarPx = sbRes > 0 ? getResources().getDimensionPixelSize(sbRes) : 0;
-        webView.setBackgroundColor(android.graphics.Color.parseColor("#f8fafc"));
+        // 状态栏由 Theme.Linptech 的常规不透明样式处理（非沉浸式），页面底色与窗口背景一致避免闪白边
+        webView.setBackgroundColor(android.graphics.Color.parseColor("#edf1f6"));
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView wv, ValueCallback<Uri[]> cb,
@@ -228,7 +225,6 @@ public class MainActivity extends Activity {
                     out.put("theme_size", themeServer.size());
                     out.put("lan_ip", ip);
                     out.put("theme_url", "https://" + ip + ":8443/theme.bin");
-                    out.put("status_bar_px", statusBarPx);
                     return out;
                 }
                 case "auth_url":

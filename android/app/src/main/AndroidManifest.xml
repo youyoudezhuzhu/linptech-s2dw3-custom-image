@@ -11,7 +11,7 @@
         android:label="领普开关换背景"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:theme="@style/Theme.Linptech"
         android:usesCleartextTraffic="true">
 
         <activity
