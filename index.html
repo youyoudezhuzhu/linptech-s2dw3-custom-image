@@ -330,13 +330,37 @@
     .log { white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.6; background: #f8fafc; border: 1px solid var(--border); border-radius: .5rem; padding: 12px; }
     .hidden { display: none !important; }
     textarea { width: 100%; min-height: 64px; font: inherit; padding: 10px; border: 1px solid var(--input); border-radius: .5rem; }
+    .btn-primary, .btn-secondary, .btn-ghost { min-height: 44px; }
+    button:focus-visible, textarea:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+    ::selection { background: #bfdbfe; }
+    @media (max-width: 860px) {
+      body { padding: 12px 12px 20px; }
+      h1 { font-size: 21px; }
+      .desc { font-size: 14px; line-height: 1.55; margin-bottom: 10px; }
+      .card { padding: 14px; }
+      .crop-tip { font-size: 13px; }
+      .zoom-tools .btn-ghost, .zoom-tools .btn-secondary { min-width: 52px; padding: 0 14px; }
+      .dev-item { padding: 12px; gap: 12px; }
+      .dev-item input[type="checkbox"] { width: 22px; height: 22px; flex: none; accent-color: #2563eb; }
+      textarea { font-size: 16px; min-height: 52px; }
+      .log { font-size: 11px; max-height: 168px; overflow: auto; }
+      .meta { font-size: 12.5px; }
+      .push-row {
+        position: sticky; bottom: 10px; z-index: 6;
+        margin: 14px -2px 10px; padding: 10px;
+        background: var(--card); border: 1px solid var(--border); border-radius: .75rem;
+        box-shadow: 0 8px 24px rgba(15,23,42,.12);
+      }
+      .push-row #ocPushBtn { width: 100%; }
+      .push-row .meta2 { display: block; margin-top: 6px; font-size: 12px; }
+    }
   </style>
 </head>
 
 <body>
   <div class="page-header">
     <h1>领普触屏开关S2自定义图片</h1>
-    <p class="desc">选好图片后，本页会自动把它裁剪适配到面板分辨率（240×320）并压缩到设备上限（约 98.5KB）内、选最清晰的一档；本地一键版 / 安卓版登录后勾选面板即可直接推送，全程无需接触 theme.bin 文件。只有手动部署时才需要下载该文件，并把它放到设备可访问的 HTTPS 地址（文件名不可修改）。</p>
+    <p class="desc">选图自动适配压缩，登录后勾选面板即可一键推送。</p>
   </div>
 
   <div class="card">
@@ -345,7 +369,7 @@
     <div class="preview-wrap">
       <div class="crop-area">
         <div class="crop-head">
-          <p class="crop-tip">拖动/缩放裁剪框（比例固定 3:4）</p>
+          <p class="crop-tip">拖动调整裁剪（3:4）</p>
           <div class="zoom-tools">
             <button id="resetCropBtn" class="btn-secondary" disabled>重置</button>
             <button id="fitCropBtn" class="btn-ghost" disabled>适配</button>
@@ -366,9 +390,9 @@
           <canvas id="canvas" class="preview" width="240" height="320"></canvas>
           <div id="previewEmpty" class="preview-empty">暂无预览</div>
         </div>
-        <button id="buildBtn" class="btn-primary download-btn hidden" disabled>下载 theme.bin（可选·手动部署用）</button>
+        <button id="buildBtn" class="btn-primary download-btn hidden" disabled>下载 theme.bin（可选）</button>
         <button id="changeImageBtn" class="btn-secondary download-btn hidden">更换图片</button>
-        <div id="meta" class="meta">等待上传图片...</div>
+        <div id="meta" class="meta">尚未选择图片</div>
       </div>
     </div>
   </div>
@@ -376,24 +400,24 @@
   
   <div class="card panel-sec" id="oneclickPanel">
     <h2 style="margin:0 0 6px;font-size:20px;">米家登录 · 领普面板 · 一键推送</h2>
-    <p class="desc" id="ocModeHint">检测本地一键服务中…</p>
+    <p class="desc" id="ocModeHint">正在连接本地服务…</p>
     <div id="ocLocal" class="hidden">
       <div class="row">
         <span id="ocLoginState">未登录</span>
-        <button id="ocLoginBtn" class="btn-primary" type="button">登录米家（扫码授权）</button>
-        <button id="ocRefreshDevicesBtn" class="btn-secondary" type="button">刷新领普面板列表</button>
+        <button id="ocLoginBtn" class="btn-primary" type="button">登录米家</button>
+        <button id="ocRefreshDevicesBtn" class="btn-secondary" type="button">刷新面板列表</button>
       </div>
       <div class="row">
-        <textarea id="ocCodeInput" placeholder="授权后浏览器会跳转到 homeassistant.local:8123/?code=… 页面打不开没关系，把地址栏整条网址粘贴到这里"></textarea>
+        <textarea id="ocCodeInput" placeholder="粘贴授权跳转网址…"></textarea>
       </div>
       <div class="row">
-        <button id="ocSubmitCodeBtn" class="btn-ghost" type="button">用粘贴的网址完成登录</button>
+        <button id="ocSubmitCodeBtn" class="btn-ghost" type="button">用网址登录</button>
         <span id="ocThemeUrl" class="meta2"></span>
       </div>
       <div id="ocDevices"></div>
-      <div class="row">
-        <button id="ocPushBtn" class="btn-primary" type="button" disabled>一键推送主题到选中面板</button>
-        <span class="meta2">选好图片后会自动适配并压缩（无需手动导出），勾选面板即可直接推送。</span>
+      <div class="row push-row">
+        <button id="ocPushBtn" class="btn-primary" type="button" disabled>一键推送到选中面板</button>
+        <span class="meta2">图片自动压缩后，勾选即可推送。</span>
       </div>
       <div id="ocLog" class="log">等待操作…</div>
     </div>
@@ -736,7 +760,7 @@
         const up = await fetch("/api/theme", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: window._themeBlob });
         const upj = await up.json().catch(() => ({}));
         if (!up.ok) { ocLog("主题上传失败: " + JSON.stringify(upj)); return false; }
-        ocLog(`主题已就绪（${upj.size || window._themeBlob.size} 字节，已自动适配压缩到设备上限内）`);
+        ocLog(`主题已就绪（${upj.size || window._themeBlob.size} 字节）`);
         const ocPush = document.getElementById("ocPushBtn");
         if (ocPush && window._ocLoggedIn) ocPush.disabled = false;
         return true;
@@ -751,7 +775,7 @@
         const srcCanvas = document.createElement("canvas");
         srcCanvas.width = WIDTH; srcCanvas.height = HEIGHT;
         srcCanvas.getContext("2d").drawImage(canvas, 0, 0);
-        const lines = [`自动适配压缩完成，目标上限: ${TARGET_SIZE} 字节（设备实测约 100KB 上限）`];
+        const lines = [`自动选档（上限约 98.5KB）：`];
         let chosen = null, chosenPacked = null, chosenCanvas = null;
         for (const spec of ATTEMPTS) {
           const c = renderAttempt(srcCanvas, spec);
@@ -772,13 +796,13 @@
         const blob = new Blob([chosenPacked.fileBytes], { type: "application/octet-stream" });
         window._themeBlob = blob;
         window._themeInfo = { label: chosen.label, size: chosenPacked.fileBytes.length, checksum: chosenPacked.checksum };
-        lines.push(`选用: ${chosen.label}`, `checksum(u32[0]): 0x${chosenPacked.checksum.toString(16).padStart(8, "0")}`, `总大小: ${chosenPacked.fileBytes.length}`);
+        lines.push(`选用 ${chosen.label}，共 ${chosenPacked.fileBytes.length} 字节`);
         setMeta(lines, "ok");
         const kb = (chosenPacked.fileBytes.length / 1024).toFixed(1);
         const localMode = window._ocMode === "local" || window._ocMode === "android";
         setStatus(localMode
-          ? `已自动适配（${chosen.label}）并压缩至约 ${kb}KB：选好面板即可直接推送`
-          : `已自动适配（${chosen.label}）并压缩至约 ${kb}KB`, "ok");
+          ? `已压缩至约 ${kb}KB，勾选面板点推送即可`
+          : `已适配压缩至约 ${kb}KB（${chosen.label}）`, "ok");
         if (localMode) await uploadThemeBlob();
         if (download) {
           const url = URL.createObjectURL(blob);
@@ -815,11 +839,17 @@
       } catch (e) {}
       if (!st || (st.mode !== "local" && st.mode !== "android")) {
         window._ocMode = "static";
-        if (hint) hint.innerHTML = "当前是 <b>GitHub Pages 纯生成器模式</b>：浏览器无法直连小米云（CORS），也不能拦截登录跳转，所以登录与一键推送请运行仓库里的本地一键版 <code>server.py</code>（见 README）。本页的裁剪与自动适配压缩均可直接使用，需要时可点「下载 theme.bin」手动部署。";
+        if (hint) hint.innerHTML = "纯生成器模式：登录与推送请使用本地版或安卓 APP。";
         return;
       }
       window._ocMode = st.mode;
-      if (hint) hint.textContent = "本地一键版已连接：登录后只会列出你米家账户里的领普触屏面板（S2 系列）。";
+      if (st.status_bar_px) document.body.style.paddingTop = st.status_bar_px + "px"; // 安卓状态栏避让
+      if (hint) hint.textContent = "登录后只显示你账户里的领普面板。";
+      if (st.mode === "android") {
+        // 安卓版自动拦截跳转登录，粘贴网址入口用不上，直接藏掉减少干扰
+        const ta = document.getElementById("ocCodeInput"); if (ta) (ta.closest(".row") || ta).classList.add("hidden");
+        const sb = document.getElementById("ocSubmitCodeBtn"); if (sb) sb.classList.add("hidden");
+      }
       if (local) local.classList.remove("hidden");
       window._ocLoggedIn = !!st.logged_in;
       const tu = document.getElementById("ocThemeUrl");
@@ -850,7 +880,7 @@
         const main = document.createElement("span");
         main.innerHTML = `<b></b><br><span class="meta2"></span>`;
         main.querySelector("b").textContent = d.name || d.did;
-        main.querySelector(".meta2").textContent = `${d.model} · did=${d.did} · ${d.localip || "无局域网IP"} · ${d.online ? "在线" : "离线"} · RSSI ${d.rssi ?? "-"} · 固件 ${d.fw_version || "-"}${d.current_theme ? " · 当前主题: " + d.current_theme : ""}`;
+        main.querySelector(".meta2").textContent = `${d.model} · ${d.localip || "无IP"} · ${d.online ? "在线" : "离线"} · RSSI ${d.rssi ?? "-"}${d.current_theme ? " · 主题: " + d.current_theme : ""}`;
         row.appendChild(cb); row.appendChild(main);
         box.appendChild(row);
       });
@@ -860,7 +890,7 @@
     document.getElementById("ocLoginBtn")?.addEventListener("click", async () => {
       const r = await fetch("/api/auth_url"); const j = await r.json();
       if (window.AndroidBridge) { window.location.href = j.url; } else { window.open(j.url, "_blank"); }
-      ocLog("已打开小米授权页：用米家 App 扫码登录授权，然后把跳转网址粘贴回来。");
+      ocLog(window.AndroidBridge ? "在打开的页面完成登录，成功后会自动返回。" : "扫码登录后，把跳转网址粘贴回来完成登录。");
     });
     document.getElementById("ocSubmitCodeBtn")?.addEventListener("click", async () => {
       const v = document.getElementById("ocCodeInput").value.trim();
