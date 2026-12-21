@@ -1,0 +1,23 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-21T14:19:37.956Z",
+        "reason": "upstream design preserved: Inter is only first fallback in font stack, no webfont loaded"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-21T14:19:38.162Z",
+        "reason": "crop-box is a full-bleed overflow-hidden cropper viewport from upstream; its empty-state content is centered, not flush"
+      }
+    ]
+  }
+}
