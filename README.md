@@ -1,11 +1,49 @@
 # 领普触屏开关S2自定义背景图片
 
-https://youyoudezhuzhu.github.io/linptech-s2dw3-custom-image/
+在线生成器（GitHub Pages）：https://youyoudezhuzhu.github.io/linptech-s2dw3-custom-image/
 
-1. 使用本生成器，生成 `theme.bin` 文件
-2. 部署到任意设备可以访问的https服务器，要求文件名一定是`theme.bin`
-3. 使用中枢网关自动化极客版或HA，写入URL到“屏幕功能配置-主题地址”字段。
+## 两种用法
+
+### A. 本地一键版（推荐：登录 → 筛选面板 → 一键推送）
+
+GitHub Pages 是纯静态站点，浏览器直连小米云会被 CORS 拦截，且小米 OAuth 的
+redirect_uri 固定为 `http://homeassistant.local:8123`，所以「米家登录 + 推送」
+必须由本机服务代理。运行仓库里的 `server.py`（仅 Python 标准库）：
+
+1. Windows 双击 `一键启动.bat`（或命令行 `python server.py`），自动打开
+   `http://127.0.0.1:18089/`
+2. 在页面点「登录米家（扫码授权）」，用米家 App 扫码；授权后浏览器跳到
+   `homeassistant.local:8123/?code=…` 页面打不开没关系，把地址栏整条网址
+   粘贴回页面完成登录（若已把 `homeassistant.local` 加入 hosts 指向本机，
+   服务会在 8123 自动捕获登录，可跳过粘贴）
+3. 上传图片并裁剪（比例固定 3:4），点「导出 theme.bin」：
+   页面会按「原图 → 缩小 → 色阶量化」阶梯自动尝试，选第一个
+   ≤98.5KB 的档位（设备实测上限约 100KB，108KB 会被拒并回滚旧主题）
+4. 登录后设备列表**只显示领普触屏面板**（`linp.switch.s2dw3` 等 S2 系列），
+   勾选要推送的面板，点「一键推送主题到选中面板」
+5. 服务用自签 HTTPS 把 `theme.bin` 放在局域网地址（如
+   `https://192.168.31.x:8443/theme.bin`，实测设备接受自签证书；HTTP 不行），
+   并通过小米云把该地址写入所选面板的「屏幕功能配置-主题地址」
+   （MiOT siid=11, piid=7），回读确认不回滚才算成功
+
+安全说明：token 只保存在本机 `tokens.json`（已加入 .gitignore，请勿提交/外传）；
+UI 只绑定 127.0.0.1；8443 端口只提供这一个 theme.bin 文件。
+自签证书生成需要 `openssl` 命令（Git for Windows 自带；证书文件 cert.pem/key.pem
+也在 .gitignore 中）。没有 openssl 时，推送会报错，可改用下面的 Pages 手动流程。
+
+### B. GitHub Pages 纯生成器（手动三步）
+
+1. 使用本生成器，生成 `theme.bin` 文件（已自动压缩到设备上限内）
+2. 部署到任意设备可以访问的 https 服务器，要求文件名一定是 `theme.bin`
+   （例如把文件提交到本仓库，Pages 地址即
+   `https://youyoudezhuzhu.github.io/linptech-s2dw3-custom-image/theme.bin`，
+   提交后等约 1 分钟生效）
+3. 使用中枢网关自动化极客版或 HA，写入URL到“屏幕功能配置-主题地址”字段。
 4. 在设备上验证效果。
+
+提示：设备在拉取失败时会**自动回滚**到上一个主题地址；本页导出的文件若仍被拒，
+多半是体积超过设备约 100KB 的上限，页面会自动降档重压。同一个 URL 换了新文件内容
+时设备不会重新拉取，需先把主题地址切到别的地址再切回。
 
 ---
 
@@ -71,4 +109,3 @@ https://s2dw.ks3-cn-shanghai.ksyuncs.com/v1/dx/theme.bin
 https://s2dw.ks3-cn-shanghai.ksyuncs.com/v1/lr/theme.bin  
 https://s2dw.ks3-cn-shanghai.ksyuncs.com/v1/cd/theme.bin  
 https://s2dw.ks3-cn-shanghai.ksyuncs.com/v1/czxq/theme.bin  
-

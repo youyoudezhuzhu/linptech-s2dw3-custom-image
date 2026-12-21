@@ -316,13 +316,21 @@
         width: 100%;
       }
     }
+
+    .panel-sec { margin-top: 16px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+    .dev-item { display: flex; gap: 10px; align-items: center; border: 1px solid var(--border); border-radius: .5rem; padding: 10px 12px; margin: 8px 0; background: #fff; }
+    .dev-item .meta2 { color: var(--muted); font-size: 12px; word-break: break-all; }
+    .log { white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.6; background: #f8fafc; border: 1px solid var(--border); border-radius: .5rem; padding: 12px; }
+    .hidden { display: none !important; }
+    textarea { width: 100%; min-height: 64px; font: inherit; padding: 10px; border: 1px solid var(--input); border-radius: .5rem; }
   </style>
 </head>
 
 <body>
   <div class="page-header">
     <h1>领普触屏开关S2自定义图片</h1>
-    <p class="desc">导出的theme.bin文件需部署到公网可访问的https服务器上（文件名不可修改），并用米家中枢极客版或HA推送到设备即可生效。</p>
+    <p class="desc">导出的 theme.bin 必须部署到设备可访问的 HTTPS 地址（文件名不可修改）。本页会自动把图片压缩到设备上限（约 98.5KB）内并选最清晰的一档。运行本地一键版（server.py）时，可直接登录米家、筛选领普触屏面板并一键推送。</p>
   </div>
 
   <div class="card">
@@ -356,6 +364,32 @@
         <button id="changeImageBtn" class="btn-secondary download-btn hidden">更换图片</button>
         <div id="meta" class="meta">等待上传图片...</div>
       </div>
+    </div>
+  </div>
+
+  
+  <div class="card panel-sec" id="oneclickPanel">
+    <h2 style="margin:0 0 6px;font-size:20px;">米家登录 · 领普面板 · 一键推送</h2>
+    <p class="desc" id="ocModeHint">检测本地一键服务中…</p>
+    <div id="ocLocal" class="hidden">
+      <div class="row">
+        <span id="ocLoginState">未登录</span>
+        <button id="ocLoginBtn" class="btn-primary" type="button">登录米家（扫码授权）</button>
+        <button id="ocRefreshDevicesBtn" class="btn-secondary" type="button">刷新领普面板列表</button>
+      </div>
+      <div class="row">
+        <textarea id="ocCodeInput" placeholder="授权后浏览器会跳转到 homeassistant.local:8123/?code=… 页面打不开没关系，把地址栏整条网址粘贴到这里"></textarea>
+      </div>
+      <div class="row">
+        <button id="ocSubmitCodeBtn" class="btn-ghost" type="button">用粘贴的网址完成登录</button>
+        <span id="ocThemeUrl" class="meta2"></span>
+      </div>
+      <div id="ocDevices"></div>
+      <div class="row">
+        <button id="ocPushBtn" class="btn-primary" type="button" disabled>一键推送主题到选中面板</button>
+        <span class="meta2">推送前请先在上方裁剪并点「导出 theme.bin」（会自动压缩到设备上限内）。</span>
+      </div>
+      <div id="ocLog" class="log">等待操作…</div>
     </div>
   </div>
 
@@ -627,48 +661,185 @@
       renderPreviewFromCropper();
     });
 
+    const TARGET_SIZE = 98500; // 实测上限约 98.7KB 可用、108KB 被拒，取 98.5KB 安全边际
+    window._themeBlob = null;
+    window._themeInfo = null;
+
+    function posterizeData(ctx2, w, h, bits) {
+      if (bits >= 8) return;
+      const mask = (0xff << (8 - bits)) & 0xff;
+      const id = ctx2.getImageData(0, 0, w, h);
+      const d = id.data;
+      for (let i = 0; i < d.length; i += 4) { d[i] &= mask; d[i + 1] &= mask; d[i + 2] &= mask; }
+      ctx2.putImageData(id, 0, 0);
+    }
+
+    function renderAttempt(srcCanvas, spec) {
+      const c = document.createElement("canvas");
+      c.width = WIDTH; c.height = HEIGHT;
+      const g = c.getContext("2d", { willReadFrequently: true });
+      g.fillStyle = "#000000"; g.fillRect(0, 0, WIDTH, HEIGHT);
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+      if (spec.blur) { try { g.filter = `blur(${spec.blur}px)`; } catch (e) {} }
+      if (spec.down) {
+        const sw = spec.down, sh = Math.round(sw * HEIGHT / WIDTH);
+        const tmp = document.createElement("canvas"); tmp.width = sw; tmp.height = sh;
+        tmp.getContext("2d").drawImage(srcCanvas, 0, 0, sw, sh);
+        g.drawImage(tmp, 0, 0, WIDTH, HEIGHT);
+      } else {
+        g.drawImage(srcCanvas, 0, 0, WIDTH, HEIGHT);
+      }
+      try { g.filter = "none"; } catch (e) {}
+      posterizeData(g, WIDTH, HEIGHT, spec.poster);
+      return c;
+    }
+
+    const ATTEMPTS = [
+      { label: "原图", down: 0, blur: 0, poster: 8 },
+      { label: "宽200", down: 200, blur: 0, poster: 8 },
+      { label: "宽160", down: 160, blur: 0, poster: 8 },
+      { label: "宽160+色阶6", down: 160, blur: 0, poster: 6 },
+      { label: "宽160+色阶5", down: 160, blur: 0, poster: 5 },
+      { label: "宽120+色阶5+模糊1", down: 120, blur: 1, poster: 5 },
+      { label: "宽80+色阶4", down: 80, blur: 0, poster: 4 },
+    ];
+
+    function buildFromCanvas(canvasEl) {
+      const g2 = canvasEl.getContext("2d", { willReadFrequently: true });
+      const imageData = g2.getImageData(0, 0, WIDTH, HEIGHT);
+      return buildPackedFile(toRgb565Le(imageData));
+    }
+
     buildBtn.addEventListener("click", async () => {
       try {
-        if (!cropper) {
-          throw new Error("请先上传图片");
-        }
-
-        setStatus("处理中：正在生成 BIN，请稍候...", "busy");
+        if (!cropper) throw new Error("请先上传图片");
         buildBtn.disabled = true;
         await new Promise((resolve) => requestAnimationFrame(resolve));
-
         renderPreviewFromCropper();
-        const imageData = ctx.getImageData(0, 0, WIDTH, HEIGHT);
-        const rawRgb565 = toRgb565Le(imageData);
-        const packed = buildPackedFile(rawRgb565);
-
+        const srcCanvas = document.createElement("canvas");
+        srcCanvas.width = WIDTH; srcCanvas.height = HEIGHT;
+        srcCanvas.getContext("2d").drawImage(canvas, 0, 0);
+        const lines = [`目标上限: ${TARGET_SIZE} 字节（设备实测约 100KB 上限）`];
+        let chosen = null, chosenPacked = null, chosenCanvas = null;
+        for (const spec of ATTEMPTS) {
+          const c = renderAttempt(srcCanvas, spec);
+          const packed = buildFromCanvas(c);
+          const ok = packed.fileBytes.length <= TARGET_SIZE;
+          lines.push(`${ok ? "✓" : "✗"} ${spec.label}: ${packed.fileBytes.length} 字节`);
+          if (ok && !chosen) { chosen = spec; chosenPacked = packed; chosenCanvas = c; }
+        }
+        if (!chosen) {
+          const spec = ATTEMPTS[ATTEMPTS.length - 1];
+          chosenCanvas = renderAttempt(srcCanvas, spec);
+          chosenPacked = buildFromCanvas(chosenCanvas);
+          chosen = spec;
+          lines.push(`⚠ 全部超限，已用最小档 ${spec.label}: ${chosenPacked.fileBytes.length} 字节`);
+        }
+        drawToCanvas(chosenCanvas);
+        const blob = new Blob([chosenPacked.fileBytes], { type: "application/octet-stream" });
+        window._themeBlob = blob;
+        window._themeInfo = { label: chosen.label, size: chosenPacked.fileBytes.length, checksum: chosenPacked.checksum };
+        lines.push(`选用: ${chosen.label}`, `checksum(u32[0]): 0x${chosenPacked.checksum.toString(16).padStart(8, "0")}`, `总大小: ${chosenPacked.fileBytes.length}`);
+        setMeta(lines, "ok");
         const name = "theme.bin";
-        const blob = new Blob([packed.fileBytes], { type: "application/octet-stream" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
-        a.href = url;
-        a.download = name;
-        a.click();
+        a.href = url; a.download = name; a.click();
         URL.revokeObjectURL(url);
-
-        setMeta(
-          [
-            `raw大小(u32[1]): ${RAW_SIZE}`,
-            `zlib大小: ${packed.zlibLen}`,
-            `padding: ${packed.padLen}`,
-            `payload大小(u32[2]): ${packed.payloadLen}`,
-            `checksum(u32[0]): 0x${packed.checksum.toString(16).padStart(8, "0")}`,
-            `总大小: ${packed.fileBytes.length}`,
-          ],
-          "ok"
-        );
-        setStatus("导出成功：BIN 已下载", "ok");
+        const ocPush = document.getElementById("ocPushBtn");
+        if (ocPush && window._ocLoggedIn) ocPush.disabled = false;
       } catch (err) {
         setError(err && err.message ? err.message : String(err));
       } finally {
         buildBtn.disabled = !cropper;
       }
     });
+
+    // ---- 本地一键版（server.py）：登录 / 设备筛选 / 推送 ----
+    window._ocLoggedIn = false;
+    function ocLog(msg) {
+      const el = document.getElementById("ocLog");
+      if (el) el.textContent = (el.textContent === "等待操作…" ? "" : el.textContent + "\n") + msg;
+    }
+    async function ocInit() {
+      const hint = document.getElementById("ocModeHint");
+      const local = document.getElementById("ocLocal");
+      let st = null;
+      try {
+        const r = await fetch("/api/status");
+        if (r.ok) st = await r.json();
+      } catch (e) {}
+      if (!st || st.mode !== "local") {
+        if (hint) hint.innerHTML = "当前是 <b>GitHub Pages 纯生成器模式</b>：浏览器无法直连小米云（CORS），也不能拦截登录跳转，所以登录与一键推送请运行仓库里的本地一键版 <code>server.py</code>（见 README）。本页的裁剪、自动压缩、导出 theme.bin 均可直接使用。";
+        return;
+      }
+      if (hint) hint.textContent = "本地一键版已连接：登录后只会列出你米家账户里的领普触屏面板（S2 系列）。";
+      if (local) local.classList.remove("hidden");
+      window._ocLoggedIn = !!st.logged_in;
+      const tu = document.getElementById("ocThemeUrl");
+      if (tu) tu.textContent = st.theme_url ? ("主题直链: " + st.theme_url) : "";
+      const ls = document.getElementById("ocLoginState");
+      if (ls) ls.textContent = st.logged_in ? "✓ 已登录米家" : "未登录";
+      if (st.logged_in) await ocLoadDevices();
+    }
+    async function ocLoadDevices() {
+      const box = document.getElementById("ocDevices");
+      if (!box) return;
+      box.innerHTML = "<p class='desc'>加载中…</p>";
+      ocLog("拉取设备列表并筛选领普触屏面板…");
+      const r = await fetch("/api/devices");
+      const j = await r.json();
+      if (!r.ok) { box.innerHTML = "<p class='desc'>获取失败: " + (j.error || r.status) + "</p>"; ocLog("设备列表失败: " + JSON.stringify(j)); return; }
+      window._ocDevices = j.devices || [];
+      ocLog(`共 ${j.total_all} 台设备，筛选出领普触屏面板 ${window._ocDevices.length} 台`);
+      if (!window._ocDevices.length) { box.innerHTML = "<p class='desc'>未找到领普触屏开关（linp.switch.s2dw3）</p>"; return; }
+      box.innerHTML = "";
+      window._ocDevices.forEach((d, idx) => {
+        const row = document.createElement("label");
+        row.className = "dev-item";
+        const cb = document.createElement("input");
+        cb.type = "checkbox"; cb.value = d.did; cb.checked = (idx === 0); cb.className = "oc-dev-check";
+        const main = document.createElement("span");
+        main.innerHTML = `<b></b><br><span class="meta2"></span>`;
+        main.querySelector("b").textContent = d.name || d.did;
+        main.querySelector(".meta2").textContent = `${d.model} · did=${d.did} · ${d.localip || "无局域网IP"} · ${d.online ? "在线" : "离线"} · RSSI ${d.rssi ?? "-"} · 固件 ${d.fw_version || "-"}${d.current_theme ? " · 当前主题: " + d.current_theme : ""}`;
+        row.appendChild(cb); row.appendChild(main);
+        box.appendChild(row);
+      });
+    }
+    document.getElementById("ocLoginBtn")?.addEventListener("click", async () => {
+      const r = await fetch("/api/auth_url"); const j = await r.json();
+      window.open(j.url, "_blank");
+      ocLog("已打开小米授权页：用米家 App 扫码登录授权，然后把跳转网址粘贴回来。");
+    });
+    document.getElementById("ocSubmitCodeBtn")?.addEventListener("click", async () => {
+      const v = document.getElementById("ocCodeInput").value.trim();
+      if (!v) { ocLog("请先粘贴授权跳转网址"); return; }
+      const r = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code_url: v }) });
+      const j = await r.json();
+      if (r.ok && j.ok) {
+        window._ocLoggedIn = true;
+        document.getElementById("ocLoginState").textContent = "✓ 已登录米家";
+        ocLog("登录成功（token 只保存在本地）。");
+        await ocLoadDevices();
+      } else { ocLog("登录失败: " + JSON.stringify(j)); }
+    });
+    document.getElementById("ocRefreshDevicesBtn")?.addEventListener("click", ocLoadDevices);
+    document.getElementById("ocPushBtn")?.addEventListener("click", async () => {
+      if (!window._themeBlob) { ocLog("请先裁剪图片并点「导出 theme.bin」生成"); return; }
+      const dids = [...document.querySelectorAll(".oc-dev-check:checked")].map((e) => e.value);
+      if (!dids.length) { ocLog("请至少选中一台领普面板"); return; }
+      ocLog("上传主题文件到本地服务…");
+      const up = await fetch("/api/theme", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: window._themeBlob });
+      const upj = await up.json();
+      if (!up.ok) { ocLog("主题上传失败: " + JSON.stringify(upj)); return; }
+      ocLog(`主题已上传 ${upj.size} 字节，开始下发到 ${dids.length} 台…`);
+      const r = await fetch("/api/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dids }) });
+      const j = await r.json();
+      if (!r.ok) { ocLog("推送失败: " + JSON.stringify(j)); return; }
+      (j.results || []).forEach((e) => ocLog(`${e.did}: ${e.ok ? "✓ 成功" : "✗ 失败 " + (e.detail || "")} -> ${e.final_value || e.url}`));
+    });
+    ocInit();
 
     window.addEventListener("beforeunload", () => {
       destroyCropper();
