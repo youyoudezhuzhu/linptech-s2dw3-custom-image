@@ -6,3 +6,6 @@ theme_served.bin
 __pycache__/
 
 .impeccable/hook.cache.json
+dist/
+build_app/
+*.exe

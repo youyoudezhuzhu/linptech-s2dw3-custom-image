@@ -30,6 +30,15 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+FROZEN = getattr(sys, "frozen", False)
+if FROZEN:
+    _local = os.environ.get("LOCALAPPDATA") or HERE
+    DATA_DIR = os.path.join(_local, "LinptechTheme")
+    os.makedirs(DATA_DIR, exist_ok=True)
+    INDEX_FILE = os.path.join(getattr(sys, "_MEIPASS", HERE), "index.html")
+else:
+    DATA_DIR = HERE
+    INDEX_FILE = os.path.join(HERE, "index.html")
 UI_PORT = 18089          # 本地 UI（只绑 127.0.0.1）
 THEME_PORT = 8443        # 主题文件 HTTPS（绑局域网，给开关拉取）
 CAPTURE_PORT = 8123      # homeassistant.local 的重定向捕获（hosts 指向本机时自动登录）
@@ -37,11 +46,11 @@ CLIENT_ID = "2882303761520251711"
 REDIRECT_URI = "http://homeassistant.local:8123"
 AUTH_URL = "https://account.xiaomi.com/oauth2/authorize"
 API_HOST = "ha.api.io.mi.com"
-STATE_FILE = os.path.join(HERE, ".oneclick_state.json")
-TOKEN_FILE = os.path.join(HERE, "tokens.json")
-THEME_FILE = os.path.join(HERE, "theme_served.bin")
-CERT_FILE = os.path.join(HERE, "cert.pem")
-KEY_FILE = os.path.join(HERE, "key.pem")
+STATE_FILE = os.path.join(DATA_DIR, ".oneclick_state.json")
+TOKEN_FILE = os.path.join(DATA_DIR, "tokens.json")
+THEME_FILE = os.path.join(DATA_DIR, "theme_served.bin")
+CERT_FILE = os.path.join(DATA_DIR, "cert.pem")
+KEY_FILE = os.path.join(DATA_DIR, "key.pem")
 UA_VERSION = "v0.5.0"
 
 
@@ -172,6 +181,34 @@ def lan_ip():
 
 
 # ---------------- 自签证书 + 主题 HTTPS 服务 ----------------
+
+def _cert_via_cryptography(ip):
+    """无 openssl 时用 cryptography 库生成自签证书（PyInstaller 打包内置）。"""
+    try:
+        import datetime, ipaddress
+        from cryptography import x509
+        from cryptography.x509.oid import NameOID
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, ip)])
+        cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name)
+                .public_key(key.public_key()).serial_number(x509.random_serial_number())
+                .not_valid_before(datetime.datetime.now(datetime.timezone.utc))
+                .not_valid_after(datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=3650))
+                .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address(ip))]), critical=False)
+                .sign(key, hashes.SHA256()))
+        open(CERT_FILE, "wb").write(cert.public_bytes(serialization.Encoding.PEM))
+        open(KEY_FILE, "wb").write(key.private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL,
+            serialization.NoEncryption()))
+        print("[theme] 已用 cryptography 生成自签证书")
+        return True
+    except Exception as e:
+        print("[theme] cryptography 发证失败:", e)
+        return False
+
+
 def ensure_cert(ip):
     if os.path.exists(CERT_FILE) and os.path.exists(KEY_FILE):
         try:
@@ -190,7 +227,7 @@ def ensure_cert(ip):
                 exe = cand
                 break
     if not exe:
-        return False
+        return _cert_via_cryptography(ip)
     try:
         env = dict(os.environ)
         env["MSYS_NO_PATHCONV"] = "1"  # Git Bash 下避免 /CN= 被转成路径
@@ -200,8 +237,8 @@ def ensure_cert(ip):
                        check=True, capture_output=True, timeout=60, env=env)
         return os.path.exists(CERT_FILE)
     except Exception as e:
-        print("证书生成失败:", e)
-        return False
+        print("openssl 发证失败，改用 cryptography:", e)
+        return _cert_via_cryptography(ip)
 
 
 class ThemeHandler(BaseHTTPRequestHandler):
@@ -281,7 +318,7 @@ class UIHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
         if path in ("/", "/index.html"):
-            p = os.path.join(HERE, "index.html")
+            p = INDEX_FILE
             if not os.path.exists(p):
                 self.send_response(404); self.end_headers(); return
             data = open(p, "rb").read()
@@ -438,7 +475,47 @@ class CaptureHandler(BaseHTTPRequestHandler):
         pass
 
 
+
+def ensure_hosts_entry():
+    """Windows: 把 homeassistant.local 指到 127.0.0.1，使 OAuth 跳转能被 8123 捕获自动登录。
+    需要管理员(UAC)时弹一次确认；用户拒绝则回落到「粘贴网址」方式，不阻断使用。"""
+    if os.name != "nt":
+        return False
+    hosts = r"C:\Windows\System32\drivers\etc\hosts"
+    try:
+        cur = open(hosts, encoding="utf-8", errors="ignore").read()
+        if "homeassistant.local" in cur:
+            return True
+    except Exception:
+        pass
+    try:
+        with open(hosts, "a", encoding="ascii") as f:
+            f.write("\n127.0.0.1 homeassistant.local\n")
+        print("[auth] hosts 已写入 homeassistant.local -> 127.0.0.1")
+        return True
+    except Exception:
+        pass
+    # 提权写入（弹 UAC）
+    try:
+        ps1 = os.path.join(DATA_DIR, "_add_hosts.ps1")
+        open(ps1, "w", encoding="ascii").write(
+            "Add-Content -Path 'C:\\Windows\\System32\\drivers\\etc\\hosts' "
+            "-Value '127.0.0.1 homeassistant.local' -Encoding Ascii\n")
+        r = subprocess.run(["powershell.exe", "-NoProfile", "-Command",
+                            f"Start-Process powershell -Verb RunAs -Wait -ArgumentList '-NoProfile','-File','{ps1}'"],
+                           timeout=120)
+        cur = open(hosts, encoding="utf-8", errors="ignore").read()
+        if "homeassistant.local" in cur:
+            print("[auth] hosts 已写入（提权）")
+            return True
+    except Exception as e:
+        print("[auth] hosts 提权写入失败/已取消，可用粘贴网址登录:", e)
+    return False
+
+
 def main():
+    if (FROZEN or "--auto-hosts" in sys.argv) and not os.environ.get("LINPTECH_NO_AUTO_HOSTS"):
+        threading.Thread(target=ensure_hosts_entry, daemon=True).start()
     ip = lan_ip()
     ui = ThreadingHTTPServer(("127.0.0.1", UI_PORT), UIHandler)
     threading.Thread(target=ui.serve_forever, daemon=True).start()
@@ -454,7 +531,8 @@ def main():
     print(f"一键页面：{url}")
     print(f"主题直链（设备拉取）：{theme_url(ip)}")
     try:
-        webbrowser.open(url)
+        if "--no-browser" not in sys.argv:
+            webbrowser.open(url)
     except Exception:
         pass
     try:

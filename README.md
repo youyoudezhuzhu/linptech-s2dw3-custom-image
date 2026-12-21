@@ -31,6 +31,23 @@ UI 只绑定 127.0.0.1；8443 端口只提供这一个 theme.bin 文件。
 自签证书生成需要 `openssl` 命令（Git for Windows 自带；证书文件 cert.pem/key.pem
 也在 .gitignore 中）。没有 openssl 时，推送会报错，可改用下面的 Pages 手动流程。
 
+### A2. Windows APP 版（推荐给非技术用户）
+
+在 GitHub Release 下载 `LinptechTheme.exe`（单文件，约 14MB，无需安装 Python），
+双击运行后会自动在浏览器打开一键页面：
+
+1. 首次运行会弹一次 Windows 管理员确认（UAC），允许后会把
+   `homeassistant.local` 写入 hosts，使小米授权跳转能被自动捕获；
+   拒绝也无妨，仍可用页面里的「粘贴网址」方式登录。
+2. 其余流程与本地一键版完全相同（扫码登录 → 只列领普触屏面板 → 裁剪自动压缩 → 一键推送）。
+3. 登录 token、证书等保存在 `%LOCALAPPDATA%\LinptechTheme\`，请勿外传。
+4. 命令行窗口保持打开即表示服务在运行，关掉窗口即退出。推送时面板需要能拉取
+   本机局域网的 `https://<本机IP>:8443/theme.bin`（自签证书，设备实测接受）。
+
+从源码自行编译：`pip install pyinstaller cryptography` 后运行
+`pyinstaller --onefile --console --name LinptechTheme --add-data "index.html;." --collect-all cryptography server.py`
+（仓库内已附 `LinptechTheme.spec`，直接 `pyinstaller LinptechTheme.spec` 亦可）。
+
 ### B. GitHub Pages 纯生成器（手动三步）
 
 1. 使用本生成器，生成 `theme.bin` 文件（已自动压缩到设备上限内）
