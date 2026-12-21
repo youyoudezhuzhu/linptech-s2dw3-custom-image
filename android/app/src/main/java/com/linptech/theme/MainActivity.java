@@ -79,7 +79,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         cloud = new XiaomiCloud(this);
-        themeServer = new ThemeServer(this);
+        themeServer = ThemeServer.get(this);
         // 启动即监听 8443：开关拉取时 App 进程需存活；push 时也会再调 start()（幂等）
         new Thread(() -> {
             try { themeServer.start(); } catch (Exception e) { Log.e(TAG, "theme server start failed", e); }
@@ -330,6 +330,16 @@ public class MainActivity extends Activity {
 
     // ---------------- 主题 HTTPS 服务（开关拉取，监听 8443） ----------------
     static class ThemeServer {
+        // 进程级单例：Activity 重建（退出重进、配置变化）时复用同一实例，
+        // 避免第二个实例重复绑定 8443 报 Address already in use，
+        // 也保证各实例看到的 themeBytes 一致（旧代码下新实例写入后旧实例仍发旧字节）。
+        private static ThemeServer shared;
+
+        static synchronized ThemeServer get(Context ctx) {
+            if (shared == null) shared = new ThemeServer(ctx.getApplicationContext());
+            return shared;
+        }
+
         private final Context ctx;
         private volatile byte[] themeBytes;
         private ServerSocket serverSocket;
@@ -367,7 +377,19 @@ public class MainActivity extends Activity {
             SSLContext ssl = SSLContext.getInstance("TLS");
             ssl.init(kmf.getKeyManagers(), null, null);
             SSLServerSocketFactory factory = ssl.getServerSocketFactory();
-            serverSocket = factory.createServerSocket(8443);
+            try {
+                serverSocket = (javax.net.ssl.SSLServerSocket) factory.createServerSocket();
+                serverSocket.setReuseAddress(true);
+                serverSocket.bind(new java.net.InetSocketAddress(8443));
+            } catch (java.net.BindException be) {
+                // 兜底：已有实例在服务时探测连通后复用，绝不让推送因重复绑定失败
+                if (probeServing()) {
+                    started = true;
+                    Log.i(TAG, "theme https already serving on 8443, reuse");
+                    return;
+                }
+                throw be;
+            }
             started = true;
             Thread t = new Thread(this::serveLoop);
             t.setDaemon(true);
@@ -375,11 +397,27 @@ public class MainActivity extends Activity {
             Log.i(TAG, "theme https server on 8443");
         }
 
+        private boolean probeServing() {
+            try (Socket s = new Socket()) {
+                s.connect(new java.net.InetSocketAddress("127.0.0.1", 8443), 800);
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
         private void serveLoop() {
             while (!serverSocket.isClosed()) {
                 try {
                     Socket s = serverSocket.accept();
-                    handle(s);
+                    Thread t = new Thread(() -> {
+                        try { handle(s); } catch (Exception e) {
+                            Log.e(TAG, "theme handle failed", e);
+                            try { s.close(); } catch (Exception ignored) {}
+                        }
+                    });
+                    t.setDaemon(true);
+                    t.start();
                 } catch (Exception e) {
                     if (!serverSocket.isClosed()) Log.e(TAG, "theme accept failed", e);
                 }
@@ -392,7 +430,6 @@ public class MainActivity extends Activity {
             ByteArrayOutputStream head = new ByteArrayOutputStream();
             int b;
             int newlines = 0;
-            byte[] buf = new byte[1];
             while ((b = in.read()) != -1) {
                 head.write(b);
                 if (b == '\n') { newlines++; if (newlines == 2) break; }
