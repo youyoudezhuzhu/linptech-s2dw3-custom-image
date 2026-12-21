@@ -261,6 +261,8 @@ public class MainActivity extends Activity {
                     if (!themeServer.hasTheme()) throw new IllegalStateException("no_theme_upload_first");
                     themeServer.start();
                     String url = "https://" + lanIp() + ":8443/theme.bin";
+                    // 同地址重复推送时开关不会重新下载（值没变），故先切到官方主题确认落地，再切回本机地址强制重拉
+                    final String OFFICIAL_THEME = "https://s2dw.ks3-cn-shanghai.ksyuncs.com/v1/hy/theme.bin";
                     JSONArray results = new JSONArray();
                     for (int i = 0; i < dids.length(); i++) {
                         String did = dids.optString(i);
@@ -268,6 +270,20 @@ public class MainActivity extends Activity {
                         e.put("did", did);
                         e.put("url", url);
                         try {
+                            String cur = null;
+                            try { cur = cloud.getTheme(did); } catch (Exception ignored) {}
+                            if (url.equals(cur)) {
+                                e.put("note", "同地址强制刷新（切换官方主题后重推）");
+                                try {
+                                    cloud.setProp(did, OFFICIAL_THEME);
+                                    for (int k = 0; k < 5; k++) {
+                                        Thread.sleep(2000);
+                                        if (OFFICIAL_THEME.equals(cloud.getTheme(did))) break;
+                                    }
+                                } catch (Exception ignored) {
+                                    // 切官方失败也继续直推本机地址
+                                }
+                            }
                             cloud.setProp(did, url);
                             String last = null;
                             boolean confirmed = false;

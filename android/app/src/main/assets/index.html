@@ -773,7 +773,7 @@
       const r = await fetch("/api/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dids }) });
       const j = await r.json();
       if (!r.ok) { ocLog("推送失败: " + JSON.stringify(j)); return; }
-      (j.results || []).forEach((e) => ocLog(`${e.did}: ${e.ok ? "✓ 成功" : "✗ 失败 " + (e.detail || "")} -> ${e.final_value || e.url}`));
+      (j.results || []).forEach((e) => ocLog(`${e.did}: ${e.ok ? "✓ 成功" : "✗ 失败 " + (e.detail || "")}${e.note ? "（" + e.note + "）" : ""} -> ${e.final_value || e.url}`));
     });
 
     // 安卓版：用原生桥接顶替 fetch('/api/...')，其余逻辑与网页/本地版完全共用

@@ -284,6 +284,10 @@ theme_lock = threading.Lock()
 theme_ready = False
 
 
+# 同地址重复推送时用于中转切换的官方主题（设备实测可持久化）
+OFFICIAL_THEME_URL = "https://s2dw.ks3-cn-shanghai.ksyuncs.com/v1/hy/theme.bin"
+
+
 def theme_url(ip):
     return f"https://{ip}:{THEME_PORT}/theme.bin"
 
@@ -425,6 +429,24 @@ class UIHandler(BaseHTTPRequestHandler):
                 for did in dids:
                     entry = {"did": str(did), "url": url}
                     try:
+                        # 同地址重复推送时开关不会重新下载（主题值没变），
+                        # 先切到官方主题并确认落地，再切回本机地址强制重拉
+                        try:
+                            got0 = cloud.get_props([{"did": str(did), "siid": 11, "piid": 7}])
+                            cur = got0[0].get("value") if got0 else None
+                        except Exception:
+                            cur = None
+                        if cur == url:
+                            entry["note"] = "同地址强制刷新（切换官方主题后重推）"
+                            try:
+                                cloud.set_props([{"did": str(did), "siid": 11, "piid": 7, "value": OFFICIAL_THEME_URL}])
+                                for _ in range(5):
+                                    time.sleep(2)
+                                    got = cloud.get_props([{"did": str(did), "siid": 11, "piid": 7}])
+                                    if got and got[0].get("value") == OFFICIAL_THEME_URL:
+                                        break
+                            except Exception:
+                                pass  # 切官方失败也继续直推本机地址
                         r = cloud.set_props([{"did": str(did), "siid": 11, "piid": 7, "value": url}])
                         entry["set_result"] = r
                         # 回读确认是否被设备回滚
